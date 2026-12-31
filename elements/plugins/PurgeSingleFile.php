@@ -40,7 +40,6 @@ $cf_request = function ($method, $path, $data = null) use ($headers) {
     $body = curl_exec($ch);
     $curl_error = curl_error($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     $response = is_string($body) ? json_decode($body, true) : null;
     $success = is_array($response) && !empty($response['success']);

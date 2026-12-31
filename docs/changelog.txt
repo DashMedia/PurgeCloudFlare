@@ -5,6 +5,7 @@
 - Purge with POST, the method CloudFlare documents
 - Correct the setting names in the readme files
 - Upgrading no longer switches disabled plugins back on
+- No deprecation notice on PHP 8.5
 - Packages are built without Repoman
 
 ==2.1.1pl==

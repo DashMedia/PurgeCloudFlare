@@ -1,0 +1,104 @@
+name: Build and test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    services: &database
+      database:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: --health-cmd="mariadb-admin ping -uroot -proot" --health-interval=5s --health-retries=20
+    env:
+      MODX_VERSION: 2.8.10-pl # packages built on MODX 3 don't install on 2.8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '7.4'
+          extensions: pdo_mysql, curl, zip, gd, simplexml, mbstring
+      - name: Check the PHP files
+        run: find _build elements tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: tests/setup-site.sh "$RUNNER_TEMP/site" modx_build
+      - run: php _build/build.php "$RUNNER_TEMP/site"
+      - name: Show the package
+        run: sha256sum _packages/*.zip && unzip -l _packages/*.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: purgecloudflare-package
+          path: _packages/*.transport.zip
+          if-no-files-found: error
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # every PHP version from 7.4; MODX 3.2 needs PHP 8.1, so 3.1 covers 7.4 and 8.0
+          - {modx: 2.8.10-pl, php: '7.4', scenario: upgrade}
+          - {modx: 2.8.10-pl, php: '8.0', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.1', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.2', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.3', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.4', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.5', scenario: upgrade}
+          - {modx: 3.1.2-pl, php: '7.4', scenario: upgrade}
+          - {modx: 3.1.2-pl, php: '8.0', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.1', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.2', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.3', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.4', scenario: upgrade}
+          - {modx: 3.2.5-pl, php: '8.5', scenario: new}
+    name: MODX ${{ matrix.modx }}, PHP ${{ matrix.php }}, ${{ matrix.scenario }}
+    runs-on: ubuntu-24.04
+    services: *database
+    env:
+      MODX_VERSION: ${{ matrix.modx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: purgecloudflare-package
+          path: package
+      - name: Fetch the 2.1.1 package
+        if: matrix.scenario == 'upgrade'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download 2.1.1-pl --repo DashMedia/PurgeCloudFlare --pattern '*.transport.zip' --dir old
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, curl, zip, gd, simplexml, mbstring
+          ini-values: memory_limit=512M, curl.cainfo=/etc/ssl/certs/ca-certificates.crt, openssl.cafile=/etc/ssl/certs/ca-certificates.crt
+      - run: tests/setup-site.sh "$RUNNER_TEMP/site" modx_test
+      - name: Start the stand-in for CloudFlare
+        run: |
+          mkdir -p "$RUNNER_TEMP/standin" && cd "$RUNNER_TEMP/standin"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout key.pem -out cert.pem -subj '/CN=PurgeCloudFlare tests' \
+            -addext 'subjectAltName=DNS:api.cloudflare.com'
+          sudo cp cert.pem /usr/local/share/ca-certificates/purgecloudflare-tests.crt && sudo update-ca-certificates
+          echo '127.0.0.1 api.cloudflare.com' | sudo tee -a /etc/hosts
+          touch requests.jsonl && chmod 666 requests.jsonl
+          sudo python3 "$GITHUB_WORKSPACE/tests/stand_in.py" "$PWD" > standin.log 2>&1 &
+          for i in $(seq 20); do grep -q ready "$RUNNER_TEMP/standin/standin.log" && break; sleep 0.5; done
+          curl -sS https://api.cloudflare.com/client/v4/zones | grep -q 'Invalid access token'
+      - name: Test
+        run: |
+          shopt -s nullglob
+          python3 -u tests/run.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/standin" package/*.transport.zip old/*.transport.zip
+      - name: Logs
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/site/core/cache/logs/error.log" "$RUNNER_TEMP/standin/standin.log" || true

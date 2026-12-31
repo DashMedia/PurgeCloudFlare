@@ -6,6 +6,7 @@
 - Correct the setting names in the readme files
 - Upgrading no longer switches disabled plugins back on
 - No deprecation notice on PHP 8.5
+- List the extra once in the package manager when an earlier version came from modx.com
 - Packages are built without Repoman
 
 ==2.1.1pl==

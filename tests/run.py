@@ -10,7 +10,9 @@ import json, pathlib, re, subprocess, sys
 site, stand_in, package = map(pathlib.Path, sys.argv[1:4])
 old_package = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else None
 root, requests_log = pathlib.Path(__file__).parent.parent, stand_in / "requests.jsonl"
-version = package.name.split("-")[1]
+signature = package.name[: -len(".transport.zip")]
+version = signature.split("-")[1]
+MODX_COM_NAME = "CloudFlare API Integration"  # what modx.com calls it; added by hand, a package is named after its file
 SECRETS = ["good-token", "no-purge-token", "other-zone-token", "wrong-token", "0123456789abcdef", "cfk_test-global-key", "owner@example.test"]
 EVENTS = {"PurgeCache": ["OnBeforeCacheUpdate"], "PurgeSingleFile": ["OnDocFormSave"]}
 failures, passed = [], 0
@@ -59,7 +61,7 @@ def purges(calls):
     return [c["body"] for c in calls if c["path"] == "/client/v4/zones/zone1/purge_cache" and c["method"] == "POST"]
 
 
-def check_installed():
+def check_installed(listed_as):
     now, plugins = state(), by_name(state())
     check("two plugins, one of each", sorted(p["name"] for p in now["plugins"]) == sorted(EVENTS), [p["name"] for p in now["plugins"]])
     for name, events in EVENTS.items():
@@ -68,6 +70,7 @@ def check_installed():
               plugins[name]["code"].replace("\r\n", "\n").strip() == source and plugins[name]["events"] == events and plugins[name]["category"] == "CloudFlare" and plugins[name]["description"], plugins[name])
     check("one category and one namespace", (now["categories"], now["namespaces"]) == (1, 1), now)
     check("version setting is " + version, now["settings"]["cloudflare.version"] == version, now["settings"])
+    check("listed once in the package manager", now.get("listed") == [f"{signature} as {listed_as}"], now.get("listed"))
     check("files are in place", all((site / "core/components/cloudflare" / f).is_file() for f in ("README.md", "LICENSE", "docs/changelog.txt", "elements/plugins/PurgeCache.php")))
 
 
@@ -126,6 +129,7 @@ modx("set-web", "http_host", "www.example.test")
 if old_package:
     heading("Version 2.1.1")
     modx("install", old_package)
+    modx("name-package", old_package.name[: -len(".transport.zip")], MODX_COM_NAME)
     settings(api_key="good-token", email_address="owner@example.test")
     _, log, calls = modx("clear-cache")
     check("the old fault: an API token clears nothing and nothing says so", calls and not purges(calls) and "CloudFlare" not in log, (calls, log))
@@ -133,18 +137,18 @@ if old_package:
 
     heading("Upgrade")
     modx("install", package)
-    check_installed()
+    check_installed(MODX_COM_NAME)
     check("the site's settings are kept", {**state()["settings"], "cloudflare.version": ""} == {**before["settings"], "cloudflare.version": ""}, state()["settings"])
 
     heading("Going back: Uninstall, with the restore choice")
-    modx("uninstall", package.name[: -len(".transport.zip")], 2)
+    modx("uninstall", signature, 2)
     after = state()
     check("2.1.1's plugins and settings are back", by_name(after) == by_name(before) and after["settings"] == before["settings"], after)
     heading("Upgrade again")
 else:
     heading("New install")
 modx("install", package)
-check_installed()
+check_installed(MODX_COM_NAME if old_package else "purgecloudflare")
 
 heading("Install again over a disabled plugin")
 modx("disable", "PurgeSingleFile", 1)
@@ -158,7 +162,7 @@ check("once enabled, it stays enabled", not by_name(state())["PurgeSingleFile"][
 test_behaviour()
 
 heading("Uninstall")
-modx("uninstall", package.name[: -len(".transport.zip")], 1)
+modx("uninstall", signature, 1)
 check("both plugins are gone", not state().get("plugins"), state())
 
 print(f"\n{passed} passed, {len(failures)} failed")

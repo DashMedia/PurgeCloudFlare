@@ -49,6 +49,10 @@ switch ($command) {
         $run('workspace/packages/install', 'Workspace/Packages/Install', array('signature' => basename($args[0], '.transport.zip')));
         break;
 
+    case 'name-package': // signature, name: modx.com gives a package its own name
+        $run('workspace/packages/update', 'Workspace/Packages/Update', array('signature' => $args[0], 'package_name' => $args[1]));
+        break;
+
     case 'uninstall': // signature, 0 preserve | 1 uninstall | 2 restore
         $run('workspace/packages/uninstall', 'Workspace/Packages/Uninstall', array('signature' => $args[0], 'preexisting_mode' => (int) $args[1]));
         break;
@@ -84,6 +88,13 @@ switch ($command) {
         }
         foreach ($modx->getCollection('modSystemSetting', array('key:LIKE' => 'cloudflare.%')) as $setting) {
             $out['settings'][$setting->get('key')] = $setting->get('value');
+        }
+        $list = $run('workspace/packages/getlist', 'Workspace/Packages/GetList', array('limit' => 0))->getResponse();
+        $list = is_string($list) ? json_decode($list, true) : $list;
+        foreach ($list['results'] as $package) {
+            if (strpos($package['signature'], 'purgecloudflare-') === 0) {
+                $out['listed'][] = $package['signature'] . ' as ' . $package['package_name'];
+            }
         }
         $out['categories'] = $modx->getCount('modCategory', array('category' => 'CloudFlare'));
         $out['namespaces'] = $modx->getCount('modNamespace', array('name' => 'cloudflare'));

@@ -45,12 +45,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        include: # every PHP version from 7.4; MODX 3.2 needs PHP 8.1, so 3.1 covers 7.4 and 8.0
           - {modx: 2.8.10-pl, php: '7.4', scenario: upgrade}
+          - {modx: 2.8.10-pl, php: '8.0', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.1', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.2', scenario: new}
           - {modx: 2.8.10-pl, php: '8.3', scenario: new}
-          - {modx: 3.2.5-pl, php: '8.4', scenario: upgrade}
+          - {modx: 2.8.10-pl, php: '8.4', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.5', scenario: upgrade}
+          - {modx: 3.1.2-pl, php: '7.4', scenario: upgrade}
+          - {modx: 3.1.2-pl, php: '8.0', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.1', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.2', scenario: new}
           - {modx: 3.2.5-pl, php: '8.3', scenario: new}
-          - {modx: 2.8.10-pl, php: '8.5', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.4', scenario: upgrade}
           - {modx: 3.2.5-pl, php: '8.5', scenario: new}
     name: MODX ${{ matrix.modx }}, PHP ${{ matrix.php }}, ${{ matrix.scenario }}
     runs-on: ubuntu-24.04

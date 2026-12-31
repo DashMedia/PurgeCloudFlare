@@ -50,6 +50,8 @@ jobs:
           - {modx: 2.8.10-pl, php: '8.3', scenario: new}
           - {modx: 3.2.5-pl, php: '8.4', scenario: upgrade}
           - {modx: 3.2.5-pl, php: '8.3', scenario: new}
+          - {modx: 2.8.10-pl, php: '8.5', scenario: new}
+          - {modx: 3.2.5-pl, php: '8.5', scenario: new}
     name: MODX ${{ matrix.modx }}, PHP ${{ matrix.php }}, ${{ matrix.scenario }}
     runs-on: ubuntu-24.04
     services: *database

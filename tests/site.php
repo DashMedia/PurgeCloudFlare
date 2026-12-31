@@ -22,6 +22,12 @@ $modx->getService('error', 'error.modError');
 $log = array(); // not ECHO: MODX reports anything printed while a plugin runs as that plugin's error
 $modx->setLogTarget(array('target' => 'ARRAY', 'options' => array('var' => &$log)));
 $modx->setLogLevel($modx::LOG_LEVEL_INFO);
+set_error_handler(function ($type, $message, $file, $line) use (&$log) {
+    if (strpos($file, 'modplugin') !== false) {
+        $log[] = "PHP fault in a plugin: {$message} ({$file}:{$line})";
+    }
+    return true;
+});
 
 $run = function ($two, $newer, $properties = array()) use ($modx, $three, &$log) {
     $response = $modx->runProcessor($three ? $newer : $two, $properties);

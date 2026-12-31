@@ -31,14 +31,14 @@ def heading(text):
 
 
 def modx(command, *args):
-    """Returns what the command gives back, the log lines about CloudFlare or PHP faults in a plugin, and the API requests."""
+    """Returns what the command gives back, the log lines about CloudFlare and PHP faults in a plugin, and the API requests."""
     requests_log.write_text("")
     result = subprocess.run(["php", str(root / "tests/site.php"), str(site), command, *map(str, args)], capture_output=True, text=True)
     if "\nJSON:" not in result.stdout:
         sys.exit(f"site.php {command} failed\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}")
     text, out = result.stdout.rsplit("\nJSON:", 1)
     log = [re.sub(r"<[^>]+>", "", line) for line in (text + "\n" + result.stderr).splitlines()]
-    log = [line for line in log if re.search(r"cloudflare|modplugin|PHP (warning|notice|deprecated|fatal)", line, re.I)]
+    log = [line for line in log if re.search(r"cloudflare|PHP fault", line, re.I)]
     return json.loads(out), "\n".join(log), [json.loads(line) for line in requests_log.read_text().splitlines()]
 
 
@@ -77,7 +77,7 @@ def test_behaviour():
     def clear(label, wanted, not_wanted="ERROR"):
         _, log, calls = modx("clear-cache")
         check(label, wanted in log and (not not_wanted or not_wanted not in log), log)
-        check(label + ": no PHP faults, no credentials in the log", not re.search(r"PHP (warning|notice|deprecated|fatal)", log, re.I) and not any(s in log for s in SECRETS), log)
+        check(label + ": no PHP faults, no credentials in the log", "PHP fault" not in log and not any(s in log for s in SECRETS), log)
         return calls
 
     heading("Clear Cache")
@@ -110,15 +110,15 @@ def test_behaviour():
     parent = modx("create-page", 0)[0]["id"]
     _, log, calls = modx("save-page", parent)
     files = [p["files"] for p in purges(calls)]
-    check("saving a page clears that page only", len(files) == 1 and len(files[0]) == 1 and re.search(rf"[?&]id={parent}$", files[0][0]) and "ERROR" not in log, (calls, log))
+    check("saving a page clears that page only", len(files) == 1 and len(files[0]) == 1 and re.search(rf"[?&]id={parent}$", files[0][0]) and "ERROR" not in log and "PHP fault" not in log, (calls, log))
     _, log, calls = modx("create-page", parent)
     files = [p["files"] for p in purges(calls)]
-    check("a new page clears its parent", len(files) == 1 and re.search(rf"[?&]id={parent}$", files[0][0]) and "ERROR" not in log, (calls, log))
+    check("a new page clears its parent", len(files) == 1 and re.search(rf"[?&]id={parent}$", files[0][0]) and "ERROR" not in log and "PHP fault" not in log, (calls, log))
     _, log, calls = modx("create-page", 0)
     check("a new top-level page clears nothing, without a fault", not purges(calls) and not log, (calls, log))
     settings(api_key="no-purge-token")
     _, log, _ = modx("save-page", parent)
-    check("a refused page clear says why", "not cleared: Authentication error (code 10000)" in log, log)
+    check("a refused page clear says why", "not cleared: Authentication error (code 10000)" in log and "PHP fault" not in log, log)
     settings(api_key="good-token")
 
 

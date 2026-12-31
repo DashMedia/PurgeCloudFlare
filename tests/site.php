@@ -19,16 +19,17 @@ $modx->initialize('mgr');
 $modx->user = $modx->getObject('modUser', array('username' => 'tester'));
 $modx->user->set('sudo', true);
 $modx->getService('error', 'error.modError');
-$modx->setLogTarget('ECHO');
+$log = array(); // not ECHO: MODX reports anything printed while a plugin runs as that plugin's error
+$modx->setLogTarget(array('target' => 'ARRAY', 'options' => array('var' => &$log)));
 $modx->setLogLevel($modx::LOG_LEVEL_INFO);
 
-$run = function ($two, $newer, $properties = array()) use ($modx, $three) {
+$run = function ($two, $newer, $properties = array()) use ($modx, $three, &$log) {
     $response = $modx->runProcessor($three ? $newer : $two, $properties);
     if (!$response || $response->isError()) {
         while (ob_get_level()) {
             ob_end_flush();
         }
-        fwrite(STDERR, $two . ' failed: ' . ($response ? json_encode($response->getAllErrors()) : 'not found') . "\n");
+        fwrite(STDERR, implode("\n", $log) . "\n" . $two . ' failed: ' . ($response ? json_encode($response->getAllErrors()) : 'not found') . "\n");
         exit(1);
     }
     return $response;
@@ -106,4 +107,4 @@ if (in_array($command, array('install', 'uninstall', 'set', 'set-web', 'disable'
 while (ob_get_level()) {
     ob_end_flush();
 }
-echo "\nJSON:" . json_encode($out) . "\n";
+echo "\n" . implode("\n", $log) . "\nJSON:" . json_encode($out) . "\n";

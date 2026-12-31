@@ -2,7 +2,7 @@
     "name": "dashmedia/purgecloudflare",
     "description": "",
     "type": "modx-package",
-    "keywords": ["modx","repoman"],
+    "keywords": ["modx","cloudflare"],
     "homepage": "https://github.com/DashMedia/PurgeCloudFlare",
     "license": "GPL-2.0+",
     "authors": [
@@ -19,15 +19,5 @@
     },    
     "require": {
         "php": ">=5.3"
-    },
-    "autoload": {
-        "classmap":["model/"]
-    },
-    "extra": {
-        "package_name": "purgecloudflare",
-        "namespace": "cloudflare",
-        "version": "2.2.0",
-        "release": "pl",
-        "category":"CloudFlare"
     }
 }

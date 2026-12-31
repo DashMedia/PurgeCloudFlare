@@ -4,6 +4,8 @@
 - Show CloudFlare's error messages in the log instead of "Array"
 - Purge with POST, the method CloudFlare documents
 - Correct the setting names in the readme files
+- Upgrading no longer switches disabled plugins back on
+- Packages are built without Repoman
 
 ==2.1.1pl==
 - Fix for php 5.3.x (Thanks to @getandyjones)

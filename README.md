@@ -29,4 +29,16 @@ If you do not wish PurgeCloudFlare to attempt to clear the CloudFlare cache for 
 
 You can make MODX automatically enable development mode when clearing the global cache, by creating a context setting of `cloudflare.use_dev` and setting it to 1 on any contexts you wish. (or the system setting, to make it do this by default)
 
+## Building a package
+
+GitHub Actions builds the package and tests it on MODX 2.8 and 3, on every pull request and every push to `master`. Download `purgecloudflare-package` from the run's page and unzip it to get the `.transport.zip`. To install it, upload that file in the MODX manager under Extras > Installer.
+
+To build one by hand, with any MODX 2.8 site:
+
+```
+php _build/build.php /path/to/modx
+```
+
+The version number is in `_build/build.config.php`.
+
 Created by Jason Carney - DashMedia.com.au

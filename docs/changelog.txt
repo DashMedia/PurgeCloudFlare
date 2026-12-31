@@ -1,4 +1,4 @@
-==Unreleased==
+==2.2.0pl==
 - Support scoped CloudFlare API tokens in cloudflare.api_key (Global API Keys still work)
 - Clearing the cache now reports an error when the CloudFlare zone lookup fails or finds nothing, instead of staying silent
 - Show CloudFlare's error messages in the log instead of "Array"

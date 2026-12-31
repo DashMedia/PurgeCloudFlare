@@ -1,6 +1,7 @@
 <?php
 /**
  * Runs after the new files and plugins are in place. Plugins that were disabled before stay disabled.
+ * The package takes the name the site already uses for this extra, so it is listed once.
  *
  * @var xPDOTransport $transport
  * @var array $options
@@ -18,4 +19,16 @@ foreach (array_filter(explode(',', (string) $modx->getOption('cloudflare.disable
     }
 }
 $modx->setOption('cloudflare.disabled_plugins', null);
+
+/* MODX lists packages by name. modx.com gives this extra its own name, a package added by hand is named after its file */
+$class = class_exists('MODX\\Revolution\\Transport\\modTransportPackage') ? 'MODX\\Revolution\\Transport\\modTransportPackage' : 'transport.modTransportPackage';
+$query = $modx->newQuery($class, array('signature:LIKE' => 'purgecloudflare-%', 'signature:!=' => $transport->signature));
+$query->sortby('installed', 'DESC');
+$query->limit(1);
+$other = $modx->getObject($class, $query);
+$package = $modx->getObject($class, array('signature' => $transport->signature));
+if ($other && $package && $other->get('package_name') && $other->get('package_name') !== $package->get('package_name')) {
+    $package->set('package_name', $other->get('package_name'));
+    $package->save();
+}
 return true;
